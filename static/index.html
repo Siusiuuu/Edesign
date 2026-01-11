@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Moonshot AI Chat</title>
+    <style>
+      body { font-family: Arial, sans-serif; max-width: 720px; margin: 24px auto; }
+      #messages { border: 1px solid #ddd; padding: 12px; min-height: 200px; }
+      .msg { margin: 8px 0; }
+      .role { font-weight: bold; margin-right: 8px; }
+      #inputRow { margin-top: 12px; display:flex; gap:8px; }
+      #input { flex:1; }
+    </style>
+  </head>
+  <body>
+    <h2>LM Studio AI Chat</h2>
+    <div id="messages"></div>
+
+    <div id="inputRow">
+      <input id="input" placeholder="Type a message..." />
+      <button id="send">Send</button>
+    </div>
+
+    <script>
+      const messagesEl = document.getElementById('messages');
+      const input = document.getElementById('input');
+      const send = document.getElementById('send');
+      let messages = [];
+
+      function append(role, text) {
+        const d = document.createElement('div');
+        d.className = 'msg';
+        d.innerHTML = `<span class="role">${role}:</span> <span>${text}</span>`;
+        messagesEl.appendChild(d);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      }
+
+      async function sendMessage() {
+        const text = input.value.trim();
+        if (!text) return;
+        append('User', text);
+        messages.push({ role: 'user', content: text });
+        input.value = '';
+
+        append('System', 'Thinking...');
+
+        try {
+          const res = await fetch('/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messages })
+          });
+          const json = await res.json();
+          messagesEl.removeChild(messagesEl.lastChild);
+
+          let reply = '';
+          if (json.result && json.result.choices) {
+            const msg = json.result.choices[0].message;
+            if (msg.content) {
+              reply = msg.content;
+              messages.push({ role: 'assistant', content: reply });
+            } else if (msg.function_call) {
+              reply = '[Function call] ' + JSON.stringify(msg.function_call);
+            }
+          } else if (json.error) {
+            reply = 'Error: ' + json.error;
+          } else {
+            reply = JSON.stringify(json);
+          }
+          append('Assistant', reply);
+        } catch (err) {
+          append('Assistant', 'Error: ' + err.message);
+        }
+      }
+
+      send.addEventListener('click', sendMessage);
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessage(); });
+    </script>
+  </body>
+</html>
